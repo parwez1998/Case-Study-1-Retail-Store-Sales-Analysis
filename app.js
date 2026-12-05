@@ -778,14 +778,15 @@
     const storeMap = groupBy(rows, r => r.StoreID);
     const stores = [...storeMap.values()].sort((a, b) => b.netRev - a.netRev);
     const avgRev = safeDiv(sum.netRev, stores.length);
-    const shown = state.s8AllStores ? stores : [...stores.slice(0, 10), ...stores.slice(-10)];
+    const baseShown = (state.s8AllStores || stores.length <= 20) ? stores : [...stores.slice(0, 10), ...stores.slice(-10)];
+    const shown = [...baseShown].reverse();
 
     renderChart('s8-chart-rank', tc => ({
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: p => { const s = shown[p[0].dataIndex]; return ttCard(s.key, [{ color: p[0].color, label: 'Net Revenue', value: fmtINR(s.netRev) }, { label: 'vs Store Avg', value: `${s.netRev >= avgRev ? '+' : ''}${fmtINR(s.netRev - avgRev)}` }, { label: 'Margin %', value: fmtPct(s.marginPct) }, { label: 'Shoe Orders', value: fmtNum(s.shoeOrders) }]); } },
-      grid: { left: 64, right: 18, top: 18, bottom: 26 },
+      grid: { left: 68, right: 18, top: 24, bottom: 26 },
       xAxis: { type: 'value', axisLabel: { color: tc.text, fontSize: 10, formatter: v => fmtINR(v, true) }, splitLine: { lineStyle: { color: tc.grid } } },
-      yAxis: { type: 'category', data: shown.map(s => s.key).reverse(), axisLabel: { color: tc.text, fontSize: 10 } },
-      series: [{ type: 'bar', markLine: { silent: true, data: [{ xAxis: avgRev }] }, itemStyle: { borderRadius: [0, 4, 4, 0], color: p => (shown[shown.length - 1 - p.dataIndex].netRev >= avgRev ? '#7C3AED' : '#D97706') }, data: shown.map(s => Math.round(s.netRev)).reverse() }]
+      yAxis: { type: 'category', data: shown.map(s => s.key), axisLabel: { color: tc.text, fontSize: shown.length <= 20 ? 10 : 9, interval: shown.length <= 20 ? 0 : 'auto' } },
+      series: [{ type: 'bar', markLine: { silent: true, data: [{ xAxis: avgRev, label: { formatter: () => `Avg: ${fmtINR(avgRev, true)}` } }] }, itemStyle: { borderRadius: [0, 4, 4, 0], color: p => (shown[p.dataIndex].netRev >= avgRev ? '#7C3AED' : '#D97706') }, data: shown.map(s => Math.round(s.netRev)) }]
     }), shown.length > 0, p => { state.filters.store = (state.filters.store === p.name) ? '' : p.name; document.getElementById('filter-store-select').value = state.filters.store; renderAll(); });
 
     renderChart('s8-chart-scatter', tc => ({
@@ -999,6 +1000,19 @@
     };
     document.getElementById('btn-s5-export').onclick = () => exportCSV('fashionwave_filtered.csv', getFilteredRows());
     document.getElementById('btn-s12-export').onclick = () => exportCSV('fashionwave_store_summary.csv', [...groupBy(getFilteredRows(), r => r.StoreID).values()]);
+    const dlReportBtn = document.getElementById('btn-s12-download-report');
+    if (dlReportBtn) {
+      dlReportBtn.onclick = () => {
+        const pdfUrl = './FashionWave_Retail_Sales_Analysis_Report.pdf';
+        const a = document.createElement('a');
+        a.href = pdfUrl;
+        a.download = 'FashionWave_Retail_Sales_Analysis_Report.pdf';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.open(pdfUrl, '_blank', 'noopener');
+      };
+    }
 
     // Simulator
     const bindSim = (id, key, fmt) => {
